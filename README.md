@@ -1,44 +1,36 @@
 # ✨ VibeRoom — Collaborative AI Trip War Room
 
-**VibeRoom** is a full-stack, real-time collaborative trip planning web application ("War Room") where travel squads can create shared rooms using unique invite codes, generate AI-curated itineraries, vote on stays/activities/food, lock or unlock final plans, chat in real time, and automatically split trip expenses per person.
+**VibeRoom** is a collaborative trip-planning web application. The repository contains a static HTML/JavaScript frontend in `Frontend/` and a Spring Boot backend scaffold in `backend/`.
 
----
+## Deployment
 
-## 🚀 Key Features
+### Static frontend on Vercel Drop
 
-- **🔐 Authentication & Squad Rooms:** Register/login securely and create or join collaborative trip rooms via unique 6-character invite codes (`WAR-XXXXXX`).
-- **✨ AI Itinerary Generator:** One-click smart itinerary generation tailored to destination, dates, and group budget across _Stay_, _Activity_, and _Food_ categories.
-- **🗳️ Democratic Voting & Lock/Unlock Polls:** Real-time upvote (`▲`) and downvote (`▼`) system with toggleable **Lock / Unlock** controls so squads can finalize or revisit plans anytime.
-- **💸 Automatic Squad Expense Split Tracker:** Live expense logging that dynamically calculates total spend and auto-splits per-person cost as new members join the room.
-- **💬 Live Squad Chat:** Real-time room messaging with live sync across multiple connected users.
-- **🐳 Dockerized Architecture:** Ready-to-run multi-container setup (`docker-compose.yml`) orchestrating Spring Boot and MySQL 8.0.
+Upload `Frontend/` (or its contents if prompted for the site root) to Vercel Drop. The frontend is plain HTML/CSS/JavaScript and has no build step. For a Vercel project import, keep the repository root as the project root and use the `Frontend` output directory configured in `vercel.json`.
 
----
+The UI can be published independently, but the current frontend still points API calls at `http://localhost:8080/api`; that address refers to each visitor's own computer. Replace the API base in `Frontend/app.js` with the deployed backend's public HTTPS `/api` URL, and update the downvote and unlock calls to use the same `API_BASE`. Do not put database passwords or other secrets in frontend code. `Frontend/api-config.js` is an example placeholder only and is not currently loaded by `index.html` or consumed by `app.js`.
 
-## 🛠️ Tech Stack
+### Backend and database (interactive features only)
 
-- **Backend:** Java, Spring Boot 3.2.5, Spring Data JPA, Spring Security, REST APIs, Maven
-- **Database:** MySQL 8.0
-- **Frontend:** HTML5, Tailwind CSS, Vanilla JavaScript (Fetch API & Live Polling)
-- **DevOps / Containerization:** Docker & Docker Compose
+The Spring Boot service and persistent MySQL database must be hosted separately from Vercel. The currently inspected Java source tree only contains `BackendApplication.java`; API controller implementations and CORS/security configuration are not present, despite the feature descriptions below. Verify/implement the API before expecting the frontend's authentication and trip features to work.
 
----
+When a working backend exists, configure these backend environment variables on its hosting provider:
 
-## 📂 Project Structure
+- `SPRING_DATASOURCE_URL` — production JDBC URL.
+- `SPRING_DATASOURCE_USERNAME` — production database user.
+- `SPRING_DATASOURCE_PASSWORD` — production database password.
+- `APP_CORS_ALLOWED_ORIGINS` — exact Vercel production origin and any explicitly permitted preview origins.
+- `PORT` — host-assigned listening port (defaults to `8080` for local runs).
 
-```text
-Internmo/
-├── backend/
-│   ├── src/main/java/com/airbnb/backend/
-│   │   ├── config/        # Security & CORS Configuration
-│   │   ├── controller/    # REST API Controllers (Auth, Trip, Itinerary, Expense, Chat, AI)
-│   │   ├── model/         # JPA Entities (User, Trip, TripMember, ItineraryItem, Expense, ChatMessage)
-│   │   └── repository/    # Spring Data JPA Repositories
-│   ├── pom.xml
-│   └── Dockerfile
-├── Frontend/
-│   ├── index.html         # Glassmorphism Dark UI
-│   └── app.js             # Frontend State, API Integration & Live Polling
-├── docker-compose.yml     # Multi-container Spring Boot + MySQL Setup
-└── README.md
-```
+Use production credentials with least privilege; do not use the local Docker Compose `root` credentials. Never commit secrets. CORS must use explicit origins rather than an unrestricted wildcard.
+
+See [`VERCEL_DEPLOYMENT.md`](VERCEL_DEPLOYMENT.md) for deployment details and the current API limitations.
+
+## Tech stack and intended features
+
+- **Backend:** Java, Spring Boot, Spring Data JPA, Spring Security, REST APIs, Maven
+- **Database:** MySQL
+- **Frontend:** HTML5, Tailwind CSS, vanilla JavaScript
+- **DevOps:** Docker and Docker Compose for local development
+
+The UI describes authentication, shared trip rooms, itinerary voting, expense tracking, and chat; those flows require API endpoints that are not present in the backend source tree currently checked in.
