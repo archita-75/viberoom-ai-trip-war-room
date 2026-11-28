@@ -1,0 +1,1 @@
+window.VIBEROOM_API_BASE = "__VIBEROOM_API_BASE__";
