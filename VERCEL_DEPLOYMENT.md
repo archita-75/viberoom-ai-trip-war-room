@@ -1,17 +1,19 @@
-# Deploy the frontend to Vercel
+# Vercel Drop deployment
 
-This repository includes a static HTML/JavaScript frontend in `Frontend/`. Vercel can serve these files directly; no build step, Spring Boot runtime, or MySQL database is needed just to host the website.
+The static site lives in `Frontend/`. Upload that directory (or its contents, if the upload flow asks for the site root) to Vercel Drop. The site uses plain HTML, CSS, and JavaScript, so it has no build command or generated build directory. The root `vercel.json` also configures Vercel's static output directory as `Frontend` when deploying this repository as a Vercel project.
 
-## Vercel setup
+## What the static deployment includes
 
-1. Import this repository into Vercel and keep the project root at the repository root (`.`).
-2. Select **Other** as the framework preset.
-3. Set the build command to **None** (or leave it blank).
-4. Set the output directory to `Frontend` (also configured in `vercel.json`).
-5. Deploy. The site entry point is `Frontend/index.html`.
+Vercel serves `index.html` and `app.js`; this does not deploy or run the Java backend or MySQL. The frontend is currently hard-coded to call `http://localhost:8080/api`. In a visitor's browser, `localhost` refers to that visitor's own device, so API-backed login, trip planning, itinerary, expense, and chat features will not work on the deployed site as-is.
 
-## API-backed features
+To connect the UI to a backend later, update the API base in `Frontend/app.js` to the backend's public HTTPS URL ending in `/api`, and replace the localhost URLs in the downvote and unlock handlers with `API_BASE`-based URLs. The backend URL is public configuration, not a secret. Never put database credentials, API keys, or other secrets in frontend files.
 
-Static deployment hosts the frontend only. The JavaScript calls backend endpoints for login and registration, trips, itinerary, expenses, and chat. The current API base is hard-coded as `http://localhost:8080/api`; in a visitor's browser, `localhost` refers to that visitor's own computer. As a result, the page can be served by Vercel, but those API-backed interactions will not work for visitors with the current configuration.
+## Backend prerequisites (only for interactive features)
 
-No backend or database deployment is required to publish the static files. To make the interactive features work, first verify that the backend implements the endpoints the frontend calls, deploy a working API and its required data store separately, and update the frontend API base to that publicly reachable HTTPS service. A Vercel environment variable alone will not change the current hard-coded frontend URL.
+Before deploying a backend, verify that it implements the endpoints called by `Frontend/app.js`. The current repository tree contains only `BackendApplication.java` under the Java package, plus the minimal `application.properties`; it does not contain the API controllers or CORS/security configuration described in the README. Do not expect the interactive application to work until those endpoints and the required backend configuration exist.
+
+If a working backend is available or implemented, host the Spring Boot service and a persistent MySQL database separately from Vercel, on infrastructure that supports Java or Docker. Configure datasource URL, username, and password as backend-only environment variables using credentials created for production; do not reuse the local Docker Compose root credentials. Configure the service to listen on the port assigned by its host. Configure backend CORS to allow only the production Vercel origin and any explicitly needed preview origins; do not use an unrestricted production wildcard.
+
+## Smoke test
+
+After the static deploy, confirm that the Vercel URL loads `index.html` and `app.js`. API interactions require the separately hosted, verified backend and will otherwise fail; check browser developer tools' Network and Console panels when connecting it.
