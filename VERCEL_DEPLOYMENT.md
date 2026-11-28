@@ -1,27 +1,17 @@
-# Vercel deployment
+# Deploy the frontend to Vercel
 
-The repository's static frontend is in `Frontend/`.
+This repository includes a static HTML/JavaScript frontend in `Frontend/`. Vercel can host that UI as a static site; it does not need a build step.
 
-## Frontend
+## Vercel setup
 
-Configure a Vercel project with:
+1. Import this repository into Vercel and keep the project root at the repository root.
+2. Select **Other** as the framework preset.
+3. Set the build command to **None** (or leave it blank).
+4. Set the output directory to `Frontend` (also configured in `vercel.json`).
+5. Deploy.
 
-- Framework Preset: **Other**
-- Root Directory: `Frontend`
-- Build Command: leave empty
-- Output Directory: `.`
+The site entry point is `Frontend/index.html`.
 
-Set the `API_BASE_URL` environment variable to the public HTTPS URL of the hosted Spring Boot backend, including `/api` (for example, `https://your-backend.example.com/api`).
+## Important: API-backed features
 
-The frontend reads `window.VIBEROOM_API_BASE` and falls back to `VITE_API_BASE_URL` when available, otherwise it uses `/api` in production or `http://localhost:8080/api` for local development.
-
-## Backend
-
-Vercel does not run the Spring Boot application in this repository as a serverless Java service. Deploy `backend/` separately to a Java-capable host and provision MySQL. Set these backend environment variables:
-
-- `SPRING_DATASOURCE_URL`
-- `SPRING_DATASOURCE_USERNAME`
-- `SPRING_DATASOURCE_PASSWORD`
-- `FRONTEND_URL` (your Vercel origin)
-
-After deploying the backend, set `API_BASE_URL` in Vercel and redeploy the frontend.
+Static hosting only serves the frontend files. The app's JavaScript still calls API endpoints under `/api` via `http://localhost:8080/api`, including authentication, trip planning, itinerary, expense, and chat operations. `localhost` means the visitor's own computer, not the Vercel deployment. Therefore, the UI can be hosted, but those features will not work for visitors until a publicly reachable API is deployed and the frontend is configured to use its HTTPS URL. The repo's current backend source should be checked for implementations of the API routes before planning that backend deployment; a database or Spring Boot service is not required merely to serve the static frontend.
