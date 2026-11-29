@@ -61,7 +61,7 @@ async function handleAuth(e) {
     localStorage.setItem("warRoomUser", JSON.stringify(currentUser));
     showLobby();
   } catch (err) {
-    errEl.innerText = "Backend server (localhost:8080) is not running!";
+    errEl.innerText = "Could not reach the server. Please try again.";
     errEl.classList.remove("hidden");
   }
 }
@@ -289,14 +289,14 @@ async function upvoteItem(id) {
 }
 
 async function downvoteItem(id) {
-  await fetch(`http://localhost:8080/api/itinerary/${id}/downvote`, {
+  await fetch(`${API_BASE}/itinerary/${id}/downvote`, {
     method: "POST",
   });
   loadItinerary();
 }
 
 async function unlockItem(id) {
-  await fetch(`http://localhost:8080/api/itinerary/${id}/unlock`, {
+  await fetch(`${API_BASE}/itinerary/${id}/unlock`, {
     method: "POST",
   });
   loadItinerary();
