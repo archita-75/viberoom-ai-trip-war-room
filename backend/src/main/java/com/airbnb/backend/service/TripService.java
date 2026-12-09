@@ -68,6 +68,6 @@ public class TripService {
     }
 
     public List<Trip> getUserTrips(Long userId) {
-        return tripRepository.findByCreatedById(userId);
+        return tripRepository.findTripsForUser(userId);
     }
 }
