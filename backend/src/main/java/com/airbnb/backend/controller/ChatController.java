@@ -8,6 +8,7 @@ import com.airbnb.backend.repository.TripRepository;
 import com.airbnb.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -26,6 +27,9 @@ public class ChatController {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private SimpMessagingTemplate messagingTemplate;
+
     @PostMapping("/trip/{tripId}/user/{userId}")
     public ResponseEntity<?> sendMessage(@PathVariable Long tripId, @PathVariable Long userId, @RequestBody Map<String, String> payload) {
         Trip trip = tripRepository.findById(tripId).orElse(null);
@@ -37,7 +41,10 @@ public class ChatController {
         msg.setTrip(trip);
         msg.setSender(sender);
         msg.setContent(payload.get("content"));
-        return ResponseEntity.ok(chatRepository.save(msg));
+        ChatMessage saved = chatRepository.save(msg);
+
+        messagingTemplate.convertAndSend("/topic/trip/" + tripId + "/chat", saved);
+        return ResponseEntity.ok(saved);
     }
 
     @GetMapping("/trip/{tripId}")

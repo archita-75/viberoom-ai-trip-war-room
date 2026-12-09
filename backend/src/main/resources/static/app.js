@@ -3,6 +3,7 @@ let currentUser = JSON.parse(localStorage.getItem("warRoomUser")) || null;
 let currentTrip = null;
 let authMode = "login";
 let chatInterval = null;
+let stompClient = null;
 
 window.onload = () => {
   if (currentUser) {
@@ -61,19 +62,68 @@ async function handleAuth(e) {
     localStorage.setItem("warRoomUser", JSON.stringify(currentUser));
     showLobby();
   } catch (err) {
-    errEl.innerText = "Backend server (localhost:8080) is not running!";
+    errEl.innerText = "Backend server is not reachable!";
     errEl.classList.remove("hidden");
   }
+}
+
+function disconnectRoomSync() {
+  if (chatInterval) {
+    clearInterval(chatInterval);
+    chatInterval = null;
+  }
+  if (stompClient && stompClient.connected) {
+    stompClient.disconnect();
+    stompClient = null;
+  }
+}
+
+function connectWebSocket(tripId) {
+  disconnectRoomSync();
+  try {
+    const socket = new SockJS(window.location.origin + "/ws");
+    stompClient = Stomp.over(socket);
+    stompClient.debug = null;
+
+    stompClient.connect(
+      {},
+      () => {
+        // Instant push subscription for group chat messages
+        stompClient.subscribe(`/topic/trip/${tripId}/chat`, () => {
+          loadChatMessages();
+        });
+
+        // Instant push subscription for itinerary, votes, AI plans, and room updates
+        stompClient.subscribe(`/topic/trip/${tripId}/updates`, () => {
+          loadItinerary();
+          loadMembers();
+          loadExpenses();
+        });
+      },
+      () => {
+        console.warn("WebSocket fallback to polling active");
+      }
+    );
+  } catch (err) {
+    console.warn("WebSocket initialization skipped:", err);
+  }
+
+  // Backup polling every 4 seconds for network resilience
+  chatInterval = setInterval(() => {
+    loadChatMessages();
+    loadItinerary();
+  }, 4000);
 }
 
 function logoutUser() {
   localStorage.removeItem("warRoomUser");
   currentUser = null;
-  if (chatInterval) clearInterval(chatInterval);
+  disconnectRoomSync();
   showAuth();
 }
 
 function showAuth() {
+  disconnectRoomSync();
   document.getElementById("authSection").classList.remove("hidden");
   document.getElementById("lobbySection").classList.add("hidden");
   document.getElementById("roomSection").classList.add("hidden");
@@ -82,7 +132,7 @@ function showAuth() {
 }
 
 function showLobby() {
-  if (chatInterval) clearInterval(chatInterval);
+  disconnectRoomSync();
   document.getElementById("authSection").classList.add("hidden");
   document.getElementById("lobbySection").classList.remove("hidden");
   document.getElementById("roomSection").classList.add("hidden");
@@ -116,7 +166,7 @@ async function loadMyTrips() {
         </div>
         <span class="px-3 py-1.5 rounded-xl bg-amber-400/15 text-amber-300 border border-amber-400/30 font-mono text-xs font-extrabold">${t.inviteCode}</span>
       </div>
-    `,
+    `
       )
       .join("");
   } catch (err) {
@@ -148,7 +198,7 @@ async function handleJoinTrip() {
   if (!code) return;
   const res = await fetch(
     `${API_BASE}/trips/join/${code}/user/${currentUser.id}`,
-    { method: "POST" },
+    { method: "POST" }
   );
   const data = await res.json();
   if (!res.ok) {
@@ -169,8 +219,7 @@ function openRoom(trip) {
     `📍 ${trip.destination} • 📅 ${trip.startDate} to ${trip.endDate} • 💰 Budget: ₹${trip.totalBudget}`;
 
   refreshRoomData();
-  if (chatInterval) clearInterval(chatInterval);
-  chatInterval = setInterval(loadChatMessages, 3000);
+  connectWebSocket(trip.id);
 }
 
 function backToLobby() {
@@ -195,7 +244,7 @@ async function loadMembers() {
       <div title="${m.user.name} (${m.role})" class="w-9 h-9 rounded-full bg-gradient-to-tr from-rose-500 to-violet-600 text-white border-2 border-zinc-950 flex items-center justify-center text-xs font-extrabold shadow">
         ${m.user.name.charAt(0).toUpperCase()}
       </div>
-    `,
+    `
       )
       .join("");
   } catch (err) {
@@ -209,7 +258,7 @@ async function triggerAiPlanner() {
   btn.disabled = true;
   await fetch(
     `${API_BASE}/ai/generate/${currentTrip.id}/user/${currentUser.id}`,
-    { method: "POST" },
+    { method: "POST" }
   );
   btn.innerText = "✨ Generate AI Itinerary";
   btn.disabled = false;
@@ -231,7 +280,7 @@ async function handleAddItem(e) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    },
+    }
   );
   document.getElementById("itemTitle").value = "";
   document.getElementById("itemCost").value = "";
@@ -239,6 +288,7 @@ async function handleAddItem(e) {
 }
 
 async function loadItinerary() {
+  if (!currentTrip) return;
   try {
     const res = await fetch(`${API_BASE}/itinerary/trip/${currentTrip.id}`);
     const items = await res.json();
@@ -275,7 +325,7 @@ async function loadItinerary() {
          }
         </div>
       </div>
-    `,
+    `
       )
       .join("");
   } catch (err) {
@@ -289,16 +339,12 @@ async function upvoteItem(id) {
 }
 
 async function downvoteItem(id) {
-  await fetch(`http://localhost:8080/api/itinerary/${id}/downvote`, {
-    method: "POST",
-  });
+  await fetch(`${API_BASE}/itinerary/${id}/downvote`, { method: "POST" });
   loadItinerary();
 }
 
 async function unlockItem(id) {
-  await fetch(`http://localhost:8080/api/itinerary/${id}/unlock`, {
-    method: "POST",
-  });
+  await fetch(`${API_BASE}/itinerary/${id}/unlock`, { method: "POST" });
   loadItinerary();
 }
 
@@ -319,7 +365,7 @@ async function handleAddExpense(e) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    },
+    }
   );
   document.getElementById("expDesc").value = "";
   document.getElementById("expAmt").value = "";
@@ -327,6 +373,7 @@ async function handleAddExpense(e) {
 }
 
 async function loadExpenses() {
+  if (!currentTrip) return;
   try {
     const res = await fetch(`${API_BASE}/expenses/trip/${currentTrip.id}`);
     const data = await res.json();
@@ -350,7 +397,7 @@ async function loadExpenses() {
         <span class="text-zinc-300"><b class="text-white">${ex.paidBy ? ex.paidBy.name : "Member"}</b>: ${ex.description}</span>
         <span class="font-bold text-emerald-400">₹${ex.amount}</span>
       </div>
-    `,
+    `
       )
       .join("");
   } catch (err) {
@@ -372,7 +419,7 @@ async function handleSendChat(e) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content }),
-    },
+    }
   );
   input.value = "";
   loadChatMessages();
